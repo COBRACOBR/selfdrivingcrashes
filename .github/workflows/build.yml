@@ -1,0 +1,50 @@
+name: Daily build
+
+on:
+  schedule:
+    - cron: "47 11 * * *"   # every day 11:47 UTC (after the agencies publish)
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  # Temporary address. When the real domain is connected: set SITE_BASE to https://selfdrivingcrashes.com
+  # and remove --noindex from BUILD_FLAGS. Add --adsense ca-pub-XXXX after AdSense approval.
+  SITE_BASE: https://cobracobr.github.io/selfdrivingcrashes
+  BUILD_FLAGS: --noindex
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download fresh recall data
+        run: python fetch.py
+      - name: Build site
+        run: python build.py --base "$SITE_BASE" $BUILD_FLAGS
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
