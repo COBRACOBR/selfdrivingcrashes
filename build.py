@@ -410,6 +410,10 @@ def statics():
     for p, (t, b) in pages.items():
         page(p, f"{t} | {SITE}", t, b, crumbs=[("Home", "/"), (t, None)])
     (OUT / "404.html").write_text(f'<!doctype html><meta charset="utf-8"><title>Not found</title><p style="font-family:sans-serif">Page not found. <a href="{PREFIX}/">Go to {SITE}</a>.</p>', encoding="utf-8")
+    # IndexNow (Bing, Yandex...): key file + hub pages (and newest months), pinged by the workflow after deploy
+    (OUT / "01b6609af1d4efe88d581c7bdc406071.txt").write_text("01b6609af1d4efe88d581c7bdc406071", encoding="utf-8")
+    hubs = ["/", "/robotaxi/", "/driver-assist/", "/cities/", "/months/"] + sorted((x for x in SITEMAP if x.startswith("/months/") and x != "/months/"), reverse=True)[:2]
+    (OUT / "indexnow-urls.txt").write_text("\n".join(BASE + x for x in dict.fromkeys(hubs)) + "\n", encoding="utf-8")
     (OUT / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {BASE}/sitemap.xml\n", encoding="utf-8")
     (OUT / ".nojekyll").write_text("", encoding="utf-8")
     if ADSENSE:
