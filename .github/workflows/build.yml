@@ -3,6 +3,7 @@ name: Daily build
 on:
   schedule:
     - cron: "47 11 * * *"   # every day 11:47 UTC (after the agencies publish)
+    - cron: "7 0 * * *"     # backup run: GitHub sometimes skips scheduled runs
   workflow_dispatch:
   push:
     branches: [main]
@@ -39,6 +40,11 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
+      - uses: actions/upload-artifact@v4
+        with:
+          name: indexnow
+          path: site/indexnow-urls.txt
+          retention-days: 2
   deploy:
     needs: build
     runs-on: ubuntu-latest
@@ -48,3 +54,29 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+  indexnow:
+    # Tell Bing/Yandex about new pages right away. Skipped on the temporary github.io address.
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: indexnow
+      - name: Ping IndexNow
+        env:
+          KEY: 01b6609af1d4efe88d581c7bdc406071
+        run: |
+          case "$SITE_BASE $BUILD_FLAGS" in *github.io*|*--noindex*) echo "temporary address: skip"; exit 0;; esac
+          python3 - <<'PY'
+          import json, os, urllib.request
+          base = os.environ["SITE_BASE"].rstrip("/"); key = os.environ["KEY"]
+          urls = [u.strip() for u in open("indexnow-urls.txt") if u.strip()]
+          body = json.dumps({"host": base.split("//")[1].split("/")[0], "key": key,
+                             "keyLocation": f"{base}/{key}.txt", "urlList": urls}).encode()
+          req = urllib.request.Request("https://api.indexnow.org/indexnow", data=body,
+                                       headers={"Content-Type": "application/json; charset=utf-8"})
+          try:
+              print("IndexNow:", len(urls), "urls ->", urllib.request.urlopen(req, timeout=30).status)
+          except Exception as ex:
+              print("IndexNow failed (not fatal):", ex)
+          PY
